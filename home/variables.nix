@@ -18,7 +18,7 @@
 
   # Base16 theme name. Use "matrix-green" or any scheme exposed by
   # nix-colors, such as "ayu-dark", "dracula", or "nord".
-  themeName = "tokyo-night-storm";
+  themeName = "tokyo-city-terminal-dark";
 
   # Default webpage zoom for Firefox and LibreWolf (1.5 = 150%). Browser UI
   # scaling and any saved per-site zoom choices remain independent.
@@ -34,7 +34,7 @@
 
   # Terminal command used by Sway, rofi, and Waybar. Change this only when the
   # matching terminal program is enabled under home/programs/terminals/.
-  terminal = "ghostty";
+  terminal = "kitty";
 
   # Sway output scale. "1" is 100%, "2" is 200% HiDPI. Fractional values
   # such as "1.5" are also accepted by Sway. The scale helper's "default"
@@ -55,7 +55,7 @@
   # "monospace"; home/fonts maps that alias and selects a rendering profile.
   # Examples: "IBM Plex Mono", "BlexMono Nerd Font Mono", "Departure Mono",
   # "DepartureMono Nerd Font Mono", "Cozette", "Terminess Nerd Font Mono".
-  terminalFontFamily = "IBM Plex Mono";
+  terminalFontFamily = "BlexMono Nerd Font Mono";
 
   # Font size, in points, for Sway stacked and tabbed window titles.
   stackedViewFontSize = 14;

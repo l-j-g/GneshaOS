@@ -30,6 +30,9 @@
   # their own primary package through Home Manager.
   home.packages = [
     pkgs.tldr
+    pkgs.testdisk
+    pkgs.lsof
+    pkgs.bubblewrap
     pkgs.signal-desktop
     pkgs.keepassxc
     pkgs.monero-gui
@@ -54,6 +57,7 @@
     pkgs.poppler-utils
     pkgs.tree
     pkgs.unzip
+    pkgs.ranger
   ]
   ++ [
     inputs.mcp-nixos.packages.${pkgs.stdenv.hostPlatform.system}.default

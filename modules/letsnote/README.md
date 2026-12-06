@@ -5,6 +5,14 @@ adaptive fan policy, and JIS-key handling for Panasonic Let's Note hardware.
 `panafanpwr` is not used. Verify the model and kernel interfaces before enabling
 hardware-specific options.
 
+## Sensor output
+
+To display sensor readings, use the CLI command:
+
+```
+sensors
+```
+
 ## CF-FV1 adaptive fan policy
 
 `fanControl` supports CFFV1-1 with BIOS V1.00L25 only. Inspection of this
@@ -36,11 +44,6 @@ before restarting it. Startup at 60C or above leaves firmware control intact.
 A systemd watchdog and independent `ExecStopPost` reset cover process failure.
 Before suspend the service stops; after resume it starts again. The old boot
 reapply timer is removed to avoid overriding fallback to firmware control.
-
-The temporary trial was reported quieter; sustained charging, load, suspend,
-and service-failure behavior of the installed service still need validation.
-Changing BIOS versions requires another firmware inspection. Failure to reset
-the EC requires a reboot; an ACPI return alone does not prove fan behavior.
 
 After rebuilding, inspect `systemctl status letsnote-fan-eco` and
 `journalctl -u letsnote-fan-eco -b`. To hand control back manually, use
