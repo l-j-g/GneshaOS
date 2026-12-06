@@ -9,6 +9,5 @@
       automount = true;
       notify = true;
     };
-
   };
 }

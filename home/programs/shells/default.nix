@@ -17,7 +17,6 @@
     pkgs.fd
     pkgs.ripgrep
     pkgs.fzf
-    pkgs.fastfetch
     pkgs.htop
     pkgs.btop
     pkgs.jq

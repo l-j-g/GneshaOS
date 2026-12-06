@@ -24,9 +24,6 @@ its primary package through Home Manager, along with its configuration.
 `programs/shells/` owns Fish and its direnv, fzf and zoxide integrations.
 `cli/` owns Nix rebuild/activation workflows and the AirVPN command wrapper;
 supporting implementations live in `cli/scripts/`.
-`home/shell/pending-count.sh` is a compatibility symlink for update-status
-wrappers from older activated generations; it can be removed once those
-generations are no longer used.
 
 `desktop/default.nix` follows the same pattern: imports for configured
 components and a list of standalone desktop packages. Desktop proxy settings,
