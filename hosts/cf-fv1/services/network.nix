@@ -8,6 +8,28 @@ in
   networking.hostName = params.systemSettings.hostName;
   networking.networkmanager.enable = true;
 
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    publish = {
+      enable = true;
+      addresses = true;
+      domain = true;
+      workstation = true;
+    };
+    extraServiceFiles.smb = ''
+      <?xml version="1.0" standalone="no"?>
+      <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+      <service-group>
+        <name replace-wildcards="yes">%h</name>
+        <service>
+          <type>_smb._tcp</type>
+          <port>445</port>
+        </service>
+      </service-group>
+    '';
+  };
+
   # Optional host HTTP proxy, independent of the Docker Gluetun proxy.
   # Native AirVPN WireGuard routing does not require HTTP proxy variables.
   networking.proxy = lib.mkIf proxy.enable {
