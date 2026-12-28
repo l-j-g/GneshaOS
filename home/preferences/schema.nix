@@ -70,4 +70,7 @@ in
   );
   hermesLocalPort = port;
   hermesRemotePort = port;
+  blueBubblesEnable = boolean;
+  blueBubblesLocalPort = port;
+  blueBubblesRemotePort = port;
 }

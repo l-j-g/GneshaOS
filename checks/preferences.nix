@@ -19,6 +19,8 @@ let
     { hermesLocalPort = 0; }
     { hermesRemotePort = 65536; }
     { hermesSshHost = "host;command"; }
+    { blueBubblesLocalPort = 0; }
+    { blueBubblesRemotePort = 65536; }
     { screenshotDir = "relative/path"; }
     { displayScale = "0"; }
     { displayScale = "invalid"; }

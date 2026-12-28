@@ -102,4 +102,13 @@
   hermesLocalPort = 19119;
   # Port the Hermes agent listens on, on the MacBook.
   hermesRemotePort = 9119;
+
+  # iMessage via BlueBubbles on the MacBook: install the Linux client and start
+  # the SSH tunnel together. SSH must have a trusted known_hosts entry for the
+  # hermesSshHost alias before the tunnel can connect.
+  blueBubblesEnable = true;
+  # Local port the tunnel listens on here, in the Hermes 19xxx range.
+  blueBubblesLocalPort = 19134;
+  # Port the BlueBubbles server listens on, on the MacBook (its default).
+  blueBubblesRemotePort = 1234;
 }

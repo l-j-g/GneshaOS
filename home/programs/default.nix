@@ -15,6 +15,7 @@
     ./git.nix
     ./terminals
     ./browsers.nix
+    ./bluebubbles.nix
     ./dolphin.nix
     ./integrations.nix
     ./nnn
