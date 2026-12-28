@@ -53,6 +53,7 @@ in
     pkgs.cozette
     pkgs.ibm-plex.mono
     pkgs.nerd-fonts.blex-mono
+    pkgs.nerd-fonts.space-mono
     pkgs.ultimate-oldschool-pc-font-pack
   ];
 

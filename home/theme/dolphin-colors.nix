@@ -106,11 +106,11 @@ let
     [General]
     ColorScheme=GneshaBase16
     Name=Gnesha Base16
-    font=Noto Sans,11,-1,5,50,0,0,0,0,0
-    menuFont=Noto Sans,11,-1,5,50,0,0,0,0,0
-    smallestReadableFont=Noto Sans,10,-1,5,50,0,0,0,0,0
-    toolBarFont=Noto Sans,11,-1,5,50,0,0,0,0,0
-    windowTitleFont=Noto Sans,11,-1,5,50,0,0,0,0,0
+    font=SpaceMono Nerd Font Propo,11,-1,5,50,0,0,0,0,0
+    menuFont=SpaceMono Nerd Font Propo,11,-1,5,50,0,0,0,0,0
+    smallestReadableFont=SpaceMono Nerd Font Propo,10,-1,5,50,0,0,0,0,0
+    toolBarFont=SpaceMono Nerd Font Propo,11,-1,5,50,0,0,0,0,0
+    windowTitleFont=SpaceMono Nerd Font Propo,11,-1,5,50,0,0,0,0,0
 
     [Icons]
     Theme=Papirus-Dark

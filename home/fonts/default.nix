@@ -16,7 +16,11 @@ in
 
   fonts.fontconfig = {
     enable = true;
-    defaultFonts.monospace = [ family "Symbols Nerd Font Mono" ];
+    defaultFonts = {
+      monospace = [ family "Symbols Nerd Font Mono" ];
+      sansSerif = [ "SpaceMono Nerd Font Propo" "Symbols Nerd Font" ];
+      serif = [ "SpaceMono Nerd Font Propo" "Symbols Nerd Font" ];
+    };
     configFile.gnesha-monospace-rendering = {
       enable = true;
       priority = 90;

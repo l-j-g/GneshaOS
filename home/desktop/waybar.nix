@@ -182,7 +182,7 @@ in
 
     style = ''
       * {
-        font-family: monospace, "Symbols Nerd Font Mono";
+        font-family: "SpaceMono Nerd Font Propo", "Symbols Nerd Font", monospace;
         font-size: ${toString variables.terminalFontSize}pt;
         min-height: 0;
       }

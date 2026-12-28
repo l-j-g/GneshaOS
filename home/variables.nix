@@ -55,7 +55,7 @@
   # "monospace"; home/fonts maps that alias and selects a rendering profile.
   # Examples: "IBM Plex Mono", "BlexMono Nerd Font Mono", "Departure Mono",
   # "DepartureMono Nerd Font Mono", "Cozette", "Terminess Nerd Font Mono".
-  terminalFontFamily = "BlexMono Nerd Font Mono";
+  terminalFontFamily = "SpaceMono Nerd Font Mono";
 
   # Font size, in points, for Sway stacked and tabbed window titles.
   stackedViewFontSize = 14;
