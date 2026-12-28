@@ -22,6 +22,13 @@ function rebuild
     gnesha-rebuild $argv
 end
 
+function upbuild --description "Update flake.lock inputs and rebuild NixOS + Home Manager"
+    env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
+        nix flake update --flake "$GNESHA_FLAKE_PATH" $argv
+    or return $status
+    gnesha-rebuild
+end
+
 function activation-list
     if test (count $argv) -ne 0
         echo "Usage: activation-list"
