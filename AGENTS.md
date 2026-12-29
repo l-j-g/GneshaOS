@@ -84,6 +84,29 @@ verification pending". Report skipped or failed checks accurately. Use
 when the user explicitly requests build validation. Activation still requires
 explicit approval.
 
+## Coupling
+
+Do not tightly couple code, checks, or configuration to incidental values,
+ordering, or copies of data owned elsewhere. Every value has one source of
+truth; derive references from it instead of restating it.
+
+- Never copy a literal from `home/variables.nix`, a schema, a package list, or
+  another module into a check or consumer. Reference the owner (for example
+  `base.idleDimSec`, or a value derived from the owning list itself such as
+  one more than its maximum) so changing the source updates the dependent
+  code automatically.
+- Tests and checks must assert relationships and invariants (ordering, ranges
+  relative to a base, membership) rather than magic numbers that silently
+  assume current values. A literal is acceptable only when the literal itself
+  is the rule under test (for example the schema boundary `65536` for ports,
+  `101` for a percent) — say so in a comment.
+- When adding or renaming a variable, option, file, or package, update its
+  schema/registration and every consumer in the same change; search for the
+  old name or value (`grep -R`) rather than relying on memory.
+- Prefer importing or referencing the owning module over duplicating its
+  lists, paths, or strings. If duplication is unavoidable, keep it in one
+  clearly named place and note what it mirrors.
+
 ## Style and Naming
 
 Follow [the Nix style guide](docs/nix-style.md) when writing or reviewing
