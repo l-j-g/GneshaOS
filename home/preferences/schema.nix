@@ -57,6 +57,7 @@ in
   notificationMaxWidth = unsigned;
   screenshotDir = absolute;
   screenshotUploadUrl = string;
+  idleScreensaverSec = unsigned;
   idleDimSec = unsigned;
   idleLockSec = unsigned;
   idleOffSec = unsigned;

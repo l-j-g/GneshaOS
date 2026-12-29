@@ -128,7 +128,11 @@ override under `XDG_CONFIG_HOME/airvpn/proxy.compose.yaml`.
 ## Session lock and password attempts
 
 `gnesha-lock` shows a simple palette-matched gtklock screen while applications
-keep running; swaylock remains a fallback. Sway locks after five minutes of
+keep running; swaylock remains a fallback. Before locking, swayidle shows an
+unlocked fullscreen cmatrix screensaver (`gnesha-screensaver`, starting at
+`idleScreensaverSec` in `home/variables.nix`); every lock path stops it first,
+and it is never a security boundary — the lock timeout still applies. Sway
+locks after five minutes of
 inactivity and before sleep. Its battery idle-suspend, explicit Sway suspend,
 and battery lid-close paths first wait for gtklock's post-lock callback or
 swaylock's readiness-FD acknowledgment. They request suspend only after that

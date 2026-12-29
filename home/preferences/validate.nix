@@ -27,6 +27,7 @@ let
       && builtins.all (name: valid spec.${name} value.${name}) (builtins.attrNames spec);
 in
 valid schema resolved
+&& resolved.idleScreensaverSec < resolved.idleDimSec
 && resolved.idleDimSec < resolved.idleLockSec
 && resolved.idleLockSec < resolved.idleOffSec
 && (resolved.idleSuspendSec == null || resolved.idleSuspendSec > resolved.idleOffSec)

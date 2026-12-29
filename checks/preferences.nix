@@ -13,9 +13,10 @@ let
     { browserDefaultZoom = "1.0"; }
     { idleDimPercent = 101; }
     { idleDimPercent = -1; }
+    { idleScreensaverSec = base.idleDimSec; }
     { idleDimSec = base.idleLockSec; }
     { idleSuspendSec = base.idleOffSec; }
-    { idleLockSec = 800; }
+    { idleLockSec = base.idleScreensaverSec; }
     { hermesLocalPort = 0; }
     { hermesRemotePort = 65536; }
     { hermesSshHost = "host;command"; }
@@ -28,12 +29,14 @@ let
     { terminalFontFamily = "monospace"; }
     {
       terminalFontFamily = "Terminus";
-      terminalFontSize = 13;
+      terminalFontSize =
+        builtins.foldl' (larger: size: if size > larger then size else larger) 0 fontSizes + 1;
     }
     { dictation.language = false; }
     { unknownPreference = true; }
   ];
   bindings = import ../home/desktop/sway/keybindings.nix;
+  fontSizes = import ../home/programs/terminals/font-sizes.nix;
   args = builtins.mapAttrs (name: _: if name == "mod" then "Mod4" else name) (
     builtins.functionArgs bindings
   );
