@@ -89,39 +89,32 @@ directory does not enable another platform.
 
 ## Editable Home Manager preferences
 
-These values live in `home/variables.nix`. Each setting is also documented
-inline in that file so it remains easy to edit without searching the modules.
-An optional `hosts/<host>/home-variables.nix` may contain a partial host
-override; preference names and types are checked against the shared defaults.
+These values live in `home/variables.nix`, which is the single source of truth
+for current defaults and inline descriptions (the Gnesha Settings editor reads
+descriptions directly from that file). An optional
+`hosts/<host>/home-variables.nix` may contain a partial host override;
+preference names and types are checked against `home/preferences/schema.nix`.
 Positive font/scale/zoom values, absolute screenshot/key paths, and the
-`idleDimSec < idleLockSec < idleOffSec < idleSuspendSec` ordering are enforced.
+`idleScreensaverSec < idleDimSec < idleLockSec < idleOffSec < idleSuspendSec`
+ordering are enforced by `home/preferences/validate.nix`.
 
-| Variable | Description | Example | Used by |
-| --- | --- | --- | --- |
-| `themeName` | Base16 theme. Use `"matrix-green"` or a scheme exposed by nix-colors. | `"ayu-dark"` | GTK 3/4, Dolphin/Qt, desktop palette, theme picker |
-| `browserDefaultZoom` | Default webpage zoom factor; `1.5` means 150%. Saved per-site zoom and browser UI scale remain independent. | `1.5` | Firefox and LibreWolf |
-| `gitUserName` | Name written into commits made with the configured Git client. | `"lg"` | Git |
-| `gitUserEmail` | Email written into commits made with the configured Git client. | `"lg@lgreve.com"` | Git |
-| `terminal` | Terminal command used by Sway, rofi, and Waybar. | `"ghostty"` | terminal integrations |
-| `displayScale` | Sway output scale. Use `"1"` for 100%, `"2"` for 200%, or a fractional value. | `"2"` | Sway and scale helper |
-| `gapsInner` / `gapsOuter` | Inner and outer Sway window gaps, in pixels. | `5` | Sway |
-| `terminalFontFamily` | Font family used by Kitty; `monospace` resolves to bitmap Terminus. | `"monospace"` | Kitty |
-| `stackedViewFontSize` | Sway stacked/tabbed title size, in points. | `14` | Sway |
-| `terminalFontSize` | Shared terminal/UI font size, in points. For Ghostty's bitmap font, choose a supported face: 12, 14, 16, 18, 20, 22, 24, 28, or 32. | `16` | Kitty, Ghostty, Foot, Waybar, rofi, Dunst |
-| `screenshotDir` | Directory where grimshot saves screenshots. | `"/media/Pictures/Screenshots"` | Sway |
-| `screenshotUploadUrl` | 0x0-compatible endpoint for screenshot uploads. | `"https://x0.at/"` | Sway bindings |
-| `idleDimSec` | Seconds before the display dims. | `240` | swayidle |
-| `idleDimPercent` | Brightness percentage used during idle dimming. | `10` | swayidle |
-| `idleLockSec` | Seconds before locking, on battery or AC. | `300` | swayidle / gtklock |
-| `idleOffSec` | Seconds before the display powers off. | `600` | swayidle |
-| `idleSuspendSec` | Seconds before battery-only suspend. | `900` | swayidle |
-| `autoBrightness` | Whether wluma manages ambient brightness automatically. | `true` | wluma |
-| `hermesMacTunnelEnable` | Start the Hermes SSH tunnel and expose its desktop launcher together. | `true` | user service and launcher |
-| `hermesSshHost` | SSH config alias for the Mac running Hermes. Keep strict host-key checking enabled and enroll its key in `known_hosts`. | `"mac"` | user service |
-| `hermesLocalPort` / `hermesRemotePort` | Local dashboard port and remote loopback dashboard port. | `19119` / `9119` | service and launcher |
+For the full, current list of preferences and defaults, read `home/variables.nix`
+directly rather than relying on a static table here. Representative groups:
 
-Ghostty is the configured terminal. Kitty remains enabled for nnn image
-previews and the live theme preview's remote-control integration.
+- **Appearance & fonts**: `themeName`, `displayScale`, `gapsInner`, `gapsOuter`,
+  `autotilingEnabled`, `terminalFontFamily`, `stackedViewFontSize`,
+  `terminalFontSize`, `notificationMaxWidth`, `browserDefaultZoom`.
+- **Apps & identity**: `terminal`, `gitUserName`, `gitUserEmail`,
+  `publicKeyFile`, `screenshotDir`, `screenshotUploadUrl`, `dictation.*`.
+- **Idle & power**: `idleScreensaverSec`, `idleDimSec`, `idleDimPercent`,
+  `idleLockSec`, `idleOffSec`, `idleSuspendSec`, `lidCloseSuspendOnBattery`,
+  `autoBrightness`.
+- **Tunnels**: `hermesMacTunnelEnable`, `hermesSshHost`, `hermesLocalPort`,
+  `hermesRemotePort`, `blueBubblesEnable`, `blueBubblesLocalPort`,
+  `blueBubblesRemotePort`.
+
+Kitty and Ghostty are both packaged (`terminal` selects the default); Kitty also
+handles nnn image previews and live theme preview remote control.
 
 The Hermes tunnel uses batch authentication and strict host-key checking.
 `network-online.target` is a user-manager ordering hint and does not establish

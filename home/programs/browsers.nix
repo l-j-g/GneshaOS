@@ -43,12 +43,7 @@ in
     MOZ_WAYLAND_USE_FLOAT_SCALE = "1";
   };
 
-  assertions = [
-    {
-      assertion = variables.browserDefaultZoom >= 0.3 && variables.browserDefaultZoom <= 5.0;
-      message = "browserDefaultZoom must be between 0.3 and 5.0.";
-    }
-  ];
+  # browserDefaultZoom range validation is owned by home/preferences/schema.nix.
   programs.firefox = {
     enable = true;
     configPath = ".config/mozilla/firefox";

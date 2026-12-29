@@ -32,12 +32,14 @@ let
         "__GAPS_OUTER_PX__"
         "__STACKED_VIEW_FONT_SIZE__"
         "__SCREENSHOT_UPLOAD_URL__"
+        "__ACCENT_COLOR__"
       ]
       [
         (toString variables.gapsInner + "px")
         (toString variables.gapsOuter + "px")
         (toString variables.stackedViewFontSize)
         variables.screenshotUploadUrl
+        v.accent
       ]
       (builtins.readFile ./sway-extra.conf);
 

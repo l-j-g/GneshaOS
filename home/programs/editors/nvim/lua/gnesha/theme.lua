@@ -1,5 +1,7 @@
 local M = {}
 
+-- Bootstrap fallback only; mirrors `matrix-green` in home/theme/default.nix
+-- when neither runtime nor generated palette files exist yet.
 local fallback = {
   base00 = "#050805",
   base01 = "#0b100c",

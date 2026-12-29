@@ -132,8 +132,8 @@ keep running; swaylock remains a fallback. Before locking, swayidle shows an
 unlocked fullscreen cmatrix screensaver (`gnesha-screensaver`, starting at
 `idleScreensaverSec` in `home/variables.nix`); every lock path stops it first,
 and it is never a security boundary — the lock timeout still applies. Sway
-locks after five minutes of
-inactivity and before sleep. Its battery idle-suspend, explicit Sway suspend,
+locks after `idleLockSec` seconds of inactivity (configured in
+`home/variables.nix`) and before sleep. Its battery idle-suspend, explicit Sway suspend,
 and battery lid-close paths first wait for gtklock's post-lock callback or
 swaylock's readiness-FD acknowledgment. They request suspend only after that
 acknowledgment. On AC, or when docked, lid close locks without suspending.
