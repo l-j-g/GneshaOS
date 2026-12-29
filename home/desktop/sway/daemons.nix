@@ -15,11 +15,18 @@ let
   system = params.systemSettings;
 in
 {
-  # --- Idle: dim -> DPMS off -> lock and gate suspend on battery.
-  # Timeouts and dim level come from home/variables.nix.
+  # --- Idle: screensaver -> dim -> lock -> DPMS off -> suspend on battery.
+  # Timeouts and dim level come from home/variables.nix. The screensaver is
+  # unlocked; gnesha-lock (and gnesha-lock-and-suspend) stop it before locking,
+  # and its resumeCommand stops it when input returns.
   services.swayidle = {
     enable = true;
     timeouts = [
+      {
+        timeout = variables.idleScreensaverSec;
+        command = "${config.home.profileDirectory}/bin/gnesha-screensaver start";
+        resumeCommand = "${config.home.profileDirectory}/bin/gnesha-screensaver stop";
+      }
       {
         timeout = variables.idleDimSec;
         command = "${pkgs.brightnessctl}/bin/brightnessctl -s && ${pkgs.brightnessctl}/bin/brightnessctl set ${toString variables.idleDimPercent}";

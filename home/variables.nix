@@ -75,6 +75,8 @@
   screenshotUploadUrl = "https://x0.at/";
 
   # Idle timers in seconds, which must increase in this order.
+  # Start the unlocked animated screensaver this long after the last input.
+  idleScreensaverSec = 600;
   # Dim the screen this long after the last input.
   idleDimSec = 900;
   # Lock the screen this long after the last input.
