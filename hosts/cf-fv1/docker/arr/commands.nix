@@ -1,4 +1,4 @@
-{ lib, pkgs, arrDirectory, mediaMountPoint, proxy, imageList, imageLock, composeFile }:
+{ lib, pkgs, arrDirectory, mediaMountPoint, proxy, imageList, imageLock, composeFile, webServices }:
 
 let
   arrPin = pkgs.writeShellApplication {
@@ -102,7 +102,7 @@ let
         echo "FAIL: qBittorrent is not attached to the expected VPN namespace"
         failures=$((failures + 1))
       fi
-      for port in 8686 9696 8080 8081 13378 8096; do
+      for port in ${lib.concatMapStringsSep " " (service: toString service.hostPort) webServices}; do
         if code=$(curl --noproxy '*' --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port/"); then
           echo "HTTP $port: $code"
           case "$code" in 2??|3??|401|403) ;; *) failures=$((failures + 1));; esac

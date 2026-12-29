@@ -7,6 +7,20 @@ let
   # Keep Compose project identity, runtime .env, and mutable application data.
   arrDirectory = builtins.dirOf params.systemSettings.arrComposePath;
   proxy = params.systemSettings.dockerProxy or { enable = false; };
+  # Single source of truth for ARR web UI and Tailscale Serve ports.
+  webServices = [
+    { name = "emby"; hostPort = 8096; tailscalePort = 8443; }
+    { name = "qbittorrent"; hostPort = 8080; tailscalePort = 8444; }
+    { name = "prowlarr"; hostPort = 9696; tailscalePort = 8445; }
+    { name = "lidarr"; hostPort = 8686; tailscalePort = 8446; }
+    { name = "sabnzbd"; hostPort = 8081; tailscalePort = 8447; }
+    { name = "audiobookshelf"; hostPort = 13378; tailscalePort = 8448; }
+  ];
+  hostPortOf =
+    name:
+    (lib.findFirst (service: service.name == name) (throw "unknown ARR service ${name}") webServices).hostPort;
+  embyPort = hostPortOf "emby";
+  qbittorrentPort = hostPortOf "qbittorrent";
   uiPort = hostPort: containerPort:
     "${mediaUiBindAddress}:${toString hostPort}:${toString containerPort}";
   appEnvironment = [ "PUID=\${PUID}" "PGID=\${PGID}" "TZ=\${TZ}" ];
@@ -28,26 +42,26 @@ let
         environment = [
           "VPN_SERVICE_PROVIDER=custom"
           "VPN_TYPE=wireguard"
-          "FIREWALL_INPUT_PORTS=8080"
+          "FIREWALL_INPUT_PORTS=${toString qbittorrentPort}"
           "FIREWALL_VPN_INPUT_PORTS=${toString forwardedPort}"
           "TZ=\${TZ}"
         ] ++ lib.optional proxy.enable "HTTPPROXY=on";
         volumes = [ "./config/gluetun:/gluetun/wireguard" ];
         # Provider-forwarded BitTorrent traffic arrives through Gluetun's VPN
         # interface; it does not need a host-facing Docker port publication.
-        ports = [ (uiPort 8080 8080) ]
+        ports = [ (uiPort qbittorrentPort qbittorrentPort) ]
           ++ lib.optional proxy.enable "127.0.0.1:${toString proxy.port}:8888/tcp";
         networks.default.aliases = [ "qbittorrent" ];
         restart = "unless-stopped";
       };
-      prowlarr = app "prowlarr" // { ports = [ (uiPort 9696 9696) ]; };
+      prowlarr = app "prowlarr" // { ports = [ (uiPort (hostPortOf "prowlarr") 9696) ]; };
       lidarr = app "lidarr" // {
         volumes = [ "./config/lidarr:/config" "${mediaMountPoint}/downloads:/downloads" "${mediaMountPoint}/music:/music" ];
-        ports = [ (uiPort 8686 8686) ];
+        ports = [ (uiPort (hostPortOf "lidarr") 8686) ];
         depends_on = [ "prowlarr" ];
       };
       qbittorrent = app "qbittorrent" // {
-        environment = appEnvironment ++ [ "WEBUI_PORT=8080" ];
+        environment = appEnvironment ++ [ "WEBUI_PORT=${toString qbittorrentPort}" ];
         volumes = [
           "./config/qbittorrent:/config"
           "${mediaMountPoint}/downloads:/downloads"
@@ -59,7 +73,7 @@ let
       };
       sabnzbd = app "sabnzbd" // {
         volumes = [ "./config/sabnzbd:/config" "${mediaMountPoint}/downloads:/downloads" ];
-        ports = [ (uiPort 8081 8080) ];
+        ports = [ (uiPort (hostPortOf "sabnzbd") 8080) ];
       };
       audiobookshelf = app "audiobookshelf" // {
         image = "ghcr.io/advplyr/audiobookshelf:latest";
@@ -69,7 +83,7 @@ let
           "${mediaMountPoint}/audiobooks:/audiobooks"
           "${mediaMountPoint}/podcasts:/podcasts"
         ];
-        ports = [ (uiPort 13378 80) ];
+        ports = [ (uiPort (hostPortOf "audiobookshelf") 80) ];
       };
       emby = {
         image = "emby/embyserver:4.10.0.40";
@@ -112,5 +126,14 @@ let
   composeFile = pkgs.writeText "arr-compose.json" (builtins.toJSON pinnedCompose);
 in
 {
-  inherit arrDirectory mediaMountPoint proxy imageList imageLock composeFile;
+  inherit
+    arrDirectory
+    mediaMountPoint
+    proxy
+    imageList
+    imageLock
+    composeFile
+    webServices
+    embyPort
+    ;
 }
