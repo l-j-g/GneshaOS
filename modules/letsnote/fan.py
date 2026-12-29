@@ -19,6 +19,8 @@ MANUAL_COMMAND = "SEFM 0x01"
 MODE_QUERY = "CEFM"
 MANUAL_RESUME_C = 60
 FIRMWARE_CUTOFF_C = 65
+HYSTERESIS_C = 3
+COOLING_DELAY_SECONDS = 20
 POLL_SECONDS = 2
 # ACPI control levels, not measured percentages of maximum RPM.
 CURVE = [(float("-inf"), 10), (40, 15), (45, 20), (50, 25), (55, 35), (60, 50)]
@@ -66,11 +68,11 @@ def next_state(temperature, state, cool_since, now):
     if requested > state:
         return requested, None
     index = next(i for i, (_, level) in enumerate(CURVE) if level == state)
-    if index == 0 or temperature >= CURVE[index][0] - 3:
+    if index == 0 or temperature >= CURVE[index][0] - HYSTERESIS_C:
         return state, None
     if cool_since is None:
         return state, now
-    if now - cool_since >= 20:
+    if now - cool_since >= COOLING_DELAY_SECONDS:
         return CURVE[index - 1][1], None
     return state, cool_since
 

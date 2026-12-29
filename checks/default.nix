@@ -153,6 +153,10 @@ let
       disabled = (hostConfiguration "cf-fv1" null { }).config;
       home = (homeConfiguration "cf-fv1").config;
       arrUnit = base.config.systemd.services.docker-compose;
+      tailscalePortsOf =
+        cfg: cfg.networking.firewall.interfaces.${cfg.services.tailscale.interfaceName}.allowedTCPPorts or [ ];
+      arrTailscalePorts = tailscalePortsOf base.config;
+      disabledTailscalePorts = tailscalePortsOf disabled;
       calcurseCondition = home.systemd.user.services.calcurse-daemon.Service.ExecCondition;
       forwardedPort = systemParameters.systemSettings.airVpn.forwardedPort;
       mediaComposeFile = base.config.environment.etc."arr/compose.json".source;
@@ -167,7 +171,8 @@ let
     assert !(disabled.systemd.services ? tailscale-media-serve);
     assert !(disabled.environment.etc ? "arr/compose.json");
     assert !(builtins.any (package: package.name == "arr") disabled.environment.systemPackages);
-    assert !(builtins.elem 8443 (disabled.networking.firewall.interfaces.${disabled.services.tailscale.interfaceName}.allowedTCPPorts or [ ]));
+    assert arrTailscalePorts != [ ];
+    assert builtins.all (port: !(builtins.elem port disabledTailscalePorts)) arrTailscalePorts;
     assert base.config.services.gnesha.arr.enable;
     assert base.config.services.gnesha.airvpn.enable;
     assert nixpkgs.lib.hasInfix "calcurse-daemon-enabled" calcurseCondition;

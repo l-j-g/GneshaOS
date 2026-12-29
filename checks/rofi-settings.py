@@ -29,11 +29,22 @@ class SettingsTests(unittest.TestCase):
             'variables.gitUserName variables.idleLockSec variables.idleSuspendSec variables.browserDefaultZoom '
             'variables.idleDimSec variables.displayScale variables.terminalFontFamily variables.terminalFontSize')
         self.config = self.root / 'config.json'
+        self.initial = self.values()
+        self.gaps_line = f"gapsInner = {self.initial['gapsInner']};"
+        self.new_gaps = self.initial['gapsInner'] + 12
+        font_sizes = json.loads(subprocess.check_output([
+            'nix-instantiate', '--eval', '--strict', '--json',
+            str(ROOT / 'home/programs/terminals/font-sizes.nix'),
+        ]))
+        self.zoom_hint = json.loads(subprocess.check_output([
+            'nix-instantiate', '--eval', '--strict', '--json', '--expr',
+            f'(import {ROOT / "home/preferences/schema.nix"}).browserDefaultZoom.hint',
+        ]))
         self.config.write_text(json.dumps({
             'repo': str(self.root), 'host': 'test', 'stateRoot': str(self.root / 'state'),
             'validator': str(ROOT / 'home/desktop/rofi/settings-validate.nix'),
-            'hints': {'browserDefaultZoom': 'Enter a number between 0.3 and 5.'},
-            'fontSizes': [12, 14, 16, 18, 20, 22, 24, 28, 32],
+            'hints': {'browserDefaultZoom': self.zoom_hint},
+            'fontSizes': font_sizes,
             'terminals': ['ghostty'], 'themeNames': str(self.root / 'themes'),
             'terminal': 'false', 'fish': 'false',
         }))
@@ -80,19 +91,25 @@ class SettingsTests(unittest.TestCase):
         self.assertIn('dictation.language', names)
         self.assertNotIn('screenshotDir', names)
         label = next(label for label, opts in menu[1] if opts.get('info') == 'dictation.language')
-        self.assertIn('Language code', label)
+        lines = self.source.splitlines()
+        lang_idx = next(i for i, line in enumerate(lines) if line.strip().startswith('language ='))
+        comment_text = lines[lang_idx - 1].lstrip().lstrip('#').strip()
+        self.assertIn(comment_text, label)
         self.assertIn('<b>', label)
 
     def test_save_only_preserves_comments_and_mode(self):
-        confirmation = self.edit('gapsInner', '17')
+        confirmation = self.edit('gapsInner', str(self.new_gaps))
         self.assertEqual(self.path.read_text(), self.source)
         self.select(confirmation, 'save')
-        self.assertEqual(self.path.read_text(), self.source.replace('gapsInner = 5;', 'gapsInner = 17;'))
+        self.assertEqual(
+            self.path.read_text(),
+            self.source.replace(self.gaps_line, f'gapsInner = {self.new_gaps};'),
+        )
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o640)
         self.assertEqual(list(self.path.parent.glob('.settings-*')), [])
 
     def test_cancel_does_not_write(self):
-        self.select(self.edit('gapsInner', '17'), 'back')
+        self.select(self.edit('gapsInner', str(self.new_gaps)), 'back')
         self.assertEqual(self.path.read_text(), self.source)
 
     def test_nested_string_and_interpolation_round_trip(self):
@@ -106,14 +123,18 @@ class SettingsTests(unittest.TestCase):
         confirmation = self.select(menu, 'false')
         self.select(confirmation, 'save')
         self.assertFalse(self.values()['autoBrightness'])
-        self.select(self.edit('idleSuspendSec', '1900'), 'save')
-        self.assertEqual(self.values()['idleSuspendSec'], 1900)
+        valid_suspend = self.initial['idleOffSec'] + 100
+        self.select(self.edit('idleSuspendSec', str(valid_suspend)), 'save')
+        self.assertEqual(self.values()['idleSuspendSec'], valid_suspend)
         self.select(self.edit('idleSuspendSec', 'disabled'), 'save')
         self.assertIsNone(self.values()['idleSuspendSec'])
 
     def test_invalid_values_never_write(self):
-        for key, value in [('gapsInner', '-1'), ('gapsInner', '1.5'), ('idleLockSec', '1'),
-                           ('idleSuspendSec', '1'), ('displayScale', 'nan'), ('displayScale', '0'),
+        # Boundary literals below test schema limits directly (non-negative ints, positive zoom/scale).
+        for key, value in [('gapsInner', '-1'), ('gapsInner', '1.5'),
+                           ('idleLockSec', str(self.initial['idleDimSec'])),
+                           ('idleSuspendSec', str(self.initial['idleOffSec'])),
+                           ('displayScale', 'nan'), ('displayScale', '0'),
                            ('gitUserName', ''), ('gitUserName', 'bad\nline'), ('terminalFontSize', '0'),
                            ('browserDefaultZoom', '8'), ('browserDefaultZoom', '0.1')]:
             with self.subTest(key=key, value=value):
@@ -149,8 +170,8 @@ class SettingsTests(unittest.TestCase):
         self.select(menu, 'save')
         self.assertEqual(target.read_text(), self.source)
         self.path.unlink()
-        self.path.write_text(self.source.replace('gapsInner = 5;', 'gapsInner = 2 + 3;'))
-        self.select(self.edit('gapsInner', '17'), 'save')
+        self.path.write_text(self.source.replace(self.gaps_line, 'gapsInner = 2 + 3;'))
+        self.select(self.edit('gapsInner', str(self.new_gaps)), 'save')
         self.assertIn('gapsInner = 2 + 3;', self.path.read_text())
 
     def test_host_override_refuses_edit(self):
@@ -196,15 +217,17 @@ class SettingsTests(unittest.TestCase):
         self.select(self.edit('displayScale', '1.5'), 'save')
         self.assertEqual(self.values()['displayScale'], '1.5')
         self.select(self.edit('terminalFontFamily', 'monospace'), 'save')
-        self.assertEqual(self.values()['terminalFontFamily'], 'IBM Plex Mono')
+        self.assertEqual(self.values()['terminalFontFamily'], self.initial['terminalFontFamily'])
 
     def test_ambiguous_leaf_and_host_override_added_during_edit(self):
-        self.path.write_text(self.source.replace('gapsInner = 5;', 'gapsInner = 5;\n  duplicate = { gapsInner = 7; };'))
+        self.path.write_text(
+            self.source.replace(self.gaps_line, f'{self.gaps_line}\n  duplicate = {{ gapsInner = 7; }};')
+        )
         original = self.path.read_text()
-        self.select(self.edit('gapsInner', '17'), 'save')
+        self.select(self.edit('gapsInner', str(self.new_gaps)), 'save')
         self.assertEqual(self.path.read_text(), original)
         self.path.write_text(self.source)
-        menu = self.edit('gapsInner', '17')
+        menu = self.edit('gapsInner', str(self.new_gaps))
         host = self.root / 'hosts/test'
         host.mkdir(parents=True)
         (host / 'home-variables.nix').write_text('{ gapsInner = 12; }')
@@ -213,13 +236,14 @@ class SettingsTests(unittest.TestCase):
 
     def test_zoom_prompt_shows_declared_range(self):
         menu = self.select(self.call(), 'browserDefaultZoom')
-        self.assertIn('between 0.3 and 5', menu[0]['message'])
+        self.assertIn(self.zoom_hint, menu[0]['message'])
 
     def test_host_override_timer_order_is_checked(self):
         host = self.root / 'hosts/test'
         host.mkdir(parents=True)
-        (host / 'home-variables.nix').write_text('{ idleLockSec = 1000; }')
-        self.select(self.edit('idleDimSec', '1100'), 'save')
+        override_lock = self.initial['idleDimSec'] + 1
+        (host / 'home-variables.nix').write_text(f'{{ idleLockSec = {override_lock}; }}')
+        self.select(self.edit('idleDimSec', str(override_lock)), 'save')
         self.assertEqual(self.path.read_text(), self.source)
 
     def test_apply_requires_confirmation_and_cancel_is_safe(self):
