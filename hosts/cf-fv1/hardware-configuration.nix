@@ -31,7 +31,6 @@
 
   # LUKS2 root, auto-unlocked by the firmware TPM (Intel PTT) at boot.
   # systemd-cryptenroll is run once after install; see the runbook.
-  boot.initrd.systemd.enable = true;
   boot.initrd.luks.devices."root" = {
     device = "/dev/disk/by-uuid/48440b50-145c-43c5-902c-636e625c1d59";
     crypttabExtraOpts = [ "tpm2-device=auto" ];
