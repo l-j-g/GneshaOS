@@ -11,6 +11,90 @@ nix_client=("${NIX_COMMAND:-nix}")
 if [[ ${GNESHA_BUILD_AS_ROOT:-false} == true ]]; then
   nix_client=("${GNESHA_SUDO:-sudo}" -- "${nix_client[@]}")
 fi
+
+build_kind=NixOS
+for argument in "$@"; do
+  case "$argument" in
+    *homeConfigurations*) build_kind='Home Manager' ;;
+    *nixosConfigurations*) build_kind='NixOS' ;;
+  esac
+done
+
+eval_started_us=${EPOCHREALTIME//[.,]/}
+eval_last_render_us=0
+eval_files=0
+eval_path=
+eval_status_active=false
+
+clear_eval_status() {
+  if [[ $eval_status_active == true ]]; then
+    printf '\r\033[K' >&2
+    eval_status_active=false
+  fi
+}
+
+render_eval_status() {
+  [[ -t 2 ]] || return 0
+  local now=$1 elapsed latest=${eval_path##*/}
+  elapsed=$(( (now - eval_started_us) / 1000000 ))
+  if (( ${#latest} > 40 )); then
+    latest="…${latest: -39}"
+  fi
+  printf '\r\033[K  Evaluating %s configuration: %ss, %s files read' \
+    "$build_kind" "$elapsed" "$eval_files" >&2
+  if [[ -n $latest ]]; then
+    printf ' (latest: %s)' "$latest" >&2
+  fi
+  eval_status_active=true
+  eval_last_render_us=$now
+}
+
+render_build_output() {
+  local line now status=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line == '@nix '* ]]; then
+      if [[ $line == *'"msg":"evaluating file '* ]]; then
+        eval_files=$((eval_files + 1))
+        if [[ $line =~ evaluating\ file\ \'([^\']+)\' ]]; then
+          eval_path=${BASH_REMATCH[1]}
+        else
+          eval_path=
+        fi
+        now=${EPOCHREALTIME//[.,]/}
+        if (( eval_last_render_us == 0 || now - eval_last_render_us >= 250000 )); then
+          render_eval_status "$now"
+        fi
+        continue
+      fi
+      if [[ $line == *'"action":"msg"'* ]]; then
+        clear_eval_status
+        printf '%s\n' "$line" | jq -Rr '.[5:] | fromjson | .msg' >&2
+        continue
+      fi
+      if [[ $line == *'"action":"start"'* && $line == *'"type":0'* ]]; then
+        continue
+      fi
+      if [[ $line == *'"action":"stop"'* ]]; then
+        continue
+      fi
+    else
+      clear_eval_status
+      printf '%s\n' "$line" >&2
+      continue
+    fi
+    if [[ $eval_status_active == true ]]; then
+      clear_eval_status
+      printf '\n' >&2
+    fi
+    { printf '%s\n' "$line"; cat; } | "${NOM_COMMAND:-nom}" --json || status=$?
+    return "$status"
+  done
+  if [[ $eval_status_active == true ]]; then
+    clear_eval_status
+    printf '\n' >&2
+  fi
+}
+
 "${nix_client[@]}" "$@" --log-format internal-json -v 2>&1 \
   | tee -a "${GNESHA_BUILD_LOG:?build event log is required}" \
   | jq --unbuffered --raw-input --raw-output '
@@ -23,4 +107,4 @@ fi
               ))) then empty else $line end
       else . end
     ' \
-  | "${NOM_COMMAND:-nom}" --json
+  | render_build_output

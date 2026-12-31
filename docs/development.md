@@ -136,8 +136,9 @@ activation leaves the saved selection in place and reports that the live
 preview may differ.
 
 Rebuild output keeps the dependency graph and normal build messages while hiding
-curl's repetitive numeric download rows. The initial evaluation may show only
-an elapsed timer until Nix has a build plan. Full unfiltered events are saved
+curl's repetitive numeric download rows. Until Nix has a build plan, the monitor
+shows how long evaluation has been running, how many files it has read, and the
+latest file instead of only a timer. Full unfiltered events are saved
 as `system-build.jsonl` and `home-build.jsonl` in the attempt directory, alongside
 the terminal transcript `run.log`. Inspect them with
 `nom --json < system-build.jsonl`, or use `nix log <derivation>` for package logs.

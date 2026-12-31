@@ -175,7 +175,7 @@ for layer in system home; do
   [[ "$status" == 130 ]]
   assert_phase "rebuild-cancel-$layer" "cancelled_build_$layer"
   grep -q 'build cancelled' "$work/build-output"
-  grep -q 'Preparing the build plan' "$work/build-output"
+  grep -q 'Evaluating the flake and' "$work/build-output"
   [[ ! -e "$activation_dir/home" ]]
 done
 export BUILD_STUB_STATUS=17

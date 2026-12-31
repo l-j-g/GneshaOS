@@ -117,8 +117,8 @@ activation_set_phase() {
   activation_phase="$1"
   activation_state_save
   case "$1" in
-    building_system) printf '\n[1/4] Evaluating and building NixOS…\nPreparing the build plan; the dependency graph appears when jobs are ready.\n' ;;
-    building_home) printf '\n[2/4] Evaluating and building Home Manager…\nPreparing the build plan; the dependency graph appears when jobs are ready.\n' ;;
+    building_system) printf '\n[1/4] Evaluating and building NixOS…\nEvaluating the flake and NixOS configuration; package progress follows.\n' ;;
+    building_home) printf '\n[2/4] Evaluating and building Home Manager…\nEvaluating the flake and Home Manager configuration; package progress follows.\n' ;;
     activating_system) printf '\n[3/4] Activating NixOS…\n' ;;
     activating_home) printf '\n[4/4] Activating Home Manager…\n' ;;
   esac

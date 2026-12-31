@@ -57,3 +57,26 @@ GNESHA_BUILD_AS_ROOT=true bash "$monitor" build 'literal space' > "$work/root-di
 [[ $(sed -n '4p' "$SUDO_LOG") == 'literal space' ]]
 grep -q 'error: build failed' "$work/root-display"
 printf 'Build monitor privileged-client checks passed\n'
+
+# Evaluation progress is shown before the build graph takes over.
+cat > "$work/nix" <<'STUB'
+cat >&2 <<'EVENTS'
+@nix {"action":"msg","level":4,"msg":"evaluating file '/nix/store/src/flake.nix'"}
+@nix {"action":"start","id":7,"level":4,"parent":0,"text":"evaluating derivation 'path:/nix/store/src#nixosConfigurations.cf-fv1'","type":0}
+@nix {"action":"stop","id":7}
+@nix {"action":"start","id":1,"type":105,"level":3,"text":"building test","fields":["test.drv","","",1]}
+@nix {"action":"result","id":1,"type":101,"fields":["Running phase: unpackPhase"]}
+EVENTS
+STUB
+chmod +x "$work/nix"
+export NIX_COMMAND="$work/nix" NOM_COMMAND="$work/nom"
+export GNESHA_BUILD_LOG="$work/eval-events.jsonl"
+status=0
+script --quiet --return --command "bash '$monitor' build test" "$work/eval-tty.log" \
+  < /dev/null > /dev/null || status=$?
+[[ "$status" == 0 ]]
+grep -q 'Evaluating NixOS configuration' "$work/eval-tty.log"
+grep -q '1 files read' "$work/eval-tty.log"
+grep -q 'latest: flake.nix' "$work/eval-tty.log"
+grep -q 'Running phase: unpackPhase' "$work/eval-tty.log"
+printf 'Build monitor evaluation progress passed\n'
