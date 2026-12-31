@@ -18,8 +18,8 @@ in
     '';
     jisKeys = lib.mkEnableOption ''
       keyd remap for the dead JIS keys (無変換/変換/かな) that have no US-layout
-      binding: 無変換 -> Escape, 変換 -> F13 (desktop dictation),
-      かな -> Right Alt.
+      binding, plus the Compose key left of Right Ctrl:
+      無変換 -> Escape, Compose -> F13 (desktop dictation), かな -> Right Alt.
     '';
   };
 
@@ -57,8 +57,8 @@ in
             main = {
               # 無変換 (left of space) -> Escape
               muhenkan = "escape";
-              # 変換 (right of space) -> dedicated desktop dictation key
-              henkan = "f13";
+              # Compose (left of Right Ctrl) -> dedicated desktop dictation key
+              compose = "f13";
               # かな -> Right Alt (AltGr symbols)
               katakanahiragana = "layer(altgr)";
             };

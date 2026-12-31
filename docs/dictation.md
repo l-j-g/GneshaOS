@@ -1,23 +1,23 @@
 # Dictation
 
-The CF-FV1's **変換** key immediately right of Space (reported by Sway as
-`XF86Tools`) toggles recording.
-Press once, speak, then press again. **Shift+変換** cancels without typing.
-This replaces the old hold-for-HJKL-arrows layer. 無変換 remains Escape.
+The **Compose** key immediately left of Right Ctrl toggles recording (keyd
+remaps it to `F13`). Press once, speak, then press again.
+**Shift+Compose** cancels without typing. The 変換 key right of Space is no
+longer bound; 無変換 remains Escape and かな remains Right Alt.
 
-Voxtype transcribes locally with Whisper, then OpenCode Go's
-`glm-5.3-flash` model cleans punctuation, grammar and filler words. Text is
-sent to OpenCode's API using the existing credential in
-`~/.local/share/opencode/auth.json`; it is typed into the focused app and
+Voxtype transcribes locally with Whisper, then OpenScale's
+`deepseek/deepseek-v4.1-flash` model cleans punctuation, grammar and filler
+words. Text is sent to OpenScale's API using the credential in
+`~/.config/fish/conf.d/openscale.fish`; it is typed into the focused app and
 never automatically submitted. Keep the destination focused until typing
 finishes. Voxtype pastes the result and keeps a clipboard fallback. If
 cleanup fails or takes over 25 seconds, it uses the original transcription.
 Review model output before sending it.
 
 Preferences are in `home/variables.nix`, under `dictation`. The defaults
-are English `base.en` speech recognition and OpenCode Go
-`glm-5.3-flash` cleanup. This keeps the CF-FV1's CPU work limited to speech
-recognition while using the subscription's hosted model.
+are English `base.en` speech recognition and OpenScale
+`deepseek/deepseek-v4.1-flash` cleanup. This keeps the CF-FV1's CPU work
+limited to speech recognition while using the hosted model.
 
 After an explicitly approved system/Home Manager activation, the first
 session start downloads the speech model into user-owned storage. Allow

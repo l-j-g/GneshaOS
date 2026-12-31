@@ -6,13 +6,14 @@ let
   cleanupCommand = pkgs.writeShellScript "dictation-cleanup" ''
     set -eu
     transcript=$(cat)
-    api_key=$(${pkgs.jq}/bin/jq -r '."opencode-go".key // empty' "$HOME/.local/share/opencode/auth.json")
+    api_key=$(${pkgs.gnused}/bin/sed -n \
+      's/^set -gx OPENSCALE_API_KEY "\(.*\)"$/\1/p' \
+      "$HOME/.config/fish/conf.d/openscale.fish")
     test -n "$api_key"
     ${pkgs.curl}/bin/curl --fail --silent --show-error --max-time 25 \
-      https://opencode.ai/zen/go/v1/chat/completions \
+      https://api.openscale.so/v1/chat/completions \
       -H "Authorization: Bearer $api_key" \
       -H 'Content-Type: application/json' \
-      -H 'x-opencode-session: gneshaos-dictation' \
       --data-binary "$(${pkgs.jq}/bin/jq -n \
         --arg model ${lib.escapeShellArg cfg.cleanupModel} \
         --arg instruction ${lib.escapeShellArg cleanupPrompt} \
@@ -73,8 +74,6 @@ in
 
   wayland.windowManager.sway.config.keybindings = {
     "--no-repeat F13" = "exec ${lib.getExe pkgs.voxtype} record toggle";
-    "--no-repeat XF86Tools" = "exec ${lib.getExe pkgs.voxtype} record toggle";
     "Shift+F13" = "exec ${lib.getExe pkgs.voxtype} record cancel";
-    "Shift+XF86Tools" = "exec ${lib.getExe pkgs.voxtype} record cancel";
   };
 }

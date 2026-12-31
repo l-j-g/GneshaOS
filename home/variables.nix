@@ -5,15 +5,17 @@
 # Stable machine values belong in ../system-parameters.nix instead.
 
 {
-  # Local dictation: hold 変換 (right of Space) to record; Shift cancels.
+  # Local dictation: the Compose key left of Right Ctrl toggles recording;
+  # Shift cancels.
   # Larger speech/cleanup models trade latency and memory for accuracy.
   dictation = {
     # Name of a Whisper speech model that `voxtype setup` has downloaded.
     speechModel = "base.en";
     # Language code passed to the speech model, for example en or ja.
     language = "en";
-    # Model used to clean up dictated text; larger models are more accurate.
-    cleanupModel = "glm-5.3-flash";
+    # OpenScale model used to clean up dictated text; larger models are more
+    # accurate.
+    cleanupModel = "deepseek/deepseek-v4.1-flash";
   };
 
   # Base16 theme name. Use "matrix-green" or any scheme exposed by
