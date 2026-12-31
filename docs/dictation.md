@@ -1,9 +1,9 @@
 # Dictation
 
-The **Compose** key immediately left of Right Ctrl toggles recording (keyd
-remaps it to `F13`). Press once, speak, then press again.
-**Shift+Compose** cancels without typing. The 変換 key right of Space is no
-longer bound; 無変換 remains Escape and かな remains Right Alt.
+The CF-FV1's **変換** key immediately right of Space (reported by Sway as
+`XF86Tools`) toggles recording. Press once, speak, then press again.
+**Shift+変換** cancels without typing. 無変換 remains Escape and かな remains
+Right Alt.
 
 Voxtype transcribes locally with Whisper, then OpenScale's
 `deepseek/deepseek-v4.1-flash` model cleans punctuation, grammar and filler

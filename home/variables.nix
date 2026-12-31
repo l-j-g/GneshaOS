@@ -5,8 +5,8 @@
 # Stable machine values belong in ../system-parameters.nix instead.
 
 {
-  # Local dictation: the Compose key left of Right Ctrl toggles recording;
-  # Shift cancels.
+  # Local dictation: the 変換 key right of Space toggles recording; Shift
+  # cancels.
   # Larger speech/cleanup models trade latency and memory for accuracy.
   dictation = {
     # Name of a Whisper speech model that `voxtype setup` has downloaded.
