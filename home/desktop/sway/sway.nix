@@ -209,6 +209,12 @@ in
           command = "noisetorch -u && noisetorch -i";
           always = true;
         }
+        {
+          # Sway clears dynamic output backgrounds on config reload; reapply
+          # the generated wallpaper whenever the config is reloaded.
+          command = "${config.home.homeDirectory}/.config/sway/scripts/cyberganesha-wallpaper apply";
+          always = true;
+        }
       ];
 
       keybindings = lib.mapAttrs (_: binding: binding.command) config.gnesha.keybindings;

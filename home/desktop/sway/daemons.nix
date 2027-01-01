@@ -98,6 +98,9 @@ in
     };
     Service = {
       ExecStart = "${config.home.homeDirectory}/.config/sway/scripts/cyberganesha-wallpaper watch";
+      # Change the unit text when the generator changes so sd-switch restarts
+      # the watcher after rebuilds instead of leaving the old script running.
+      Environment = "CYBERGANESHA_WALLPAPER_REVISION=${builtins.hashFile "sha256" ./scripts/cyberganesha-wallpaper}";
       Restart = "always";
       RestartSec = 2;
     };
