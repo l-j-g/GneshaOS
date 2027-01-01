@@ -42,9 +42,8 @@ OM_FONT_FAMILY = "Noto Sans Devanagari"
 OM_INK_HEIGHT_RATIO = 0.781
 OM_INK_WIDTH_RATIO = 0.840
 OM_INK_CENTER_ABOVE_BASELINE = 0.452
-OM_SIDE_HEIGHT_FRACTION = 0.46
-OM_MIN_SIDE_HEIGHT_FRACTION = 0.15
-OM_MARGIN_FRACTION = 0.04
+OM_HEIGHT_FRACTION = 0.72
+OM_OUTLINE_RATIO = 0.014
 
 
 def parse_args():
@@ -178,18 +177,18 @@ def render_om_rain(width, height, columns, row_height, seed, placements):
             if x < center_x - half_width or x > center_x + half_width:
                 continue
             rng = glyph_rng(seed, f"om-highlight-{placement}", column, width, height)
-            base_opacity = 0.50 + 0.18 * rng.random()
+            base_opacity = 0.13 + 0.10 * rng.random()
             for row in range(first_row, last_row + 1):
                 y = row * row_height
                 if y < top or y > bottom:
                     continue
                 glyph = pick_glyph(rng)
-                if rng.random() < 0.055:
+                if rng.random() < 0.025:
                     fill = HEAD_COLOR
-                    opacity = 0.96
+                    opacity = 0.55
                 else:
                     fill = rng.choices(TAIL_COLORS, weights=TAIL_WEIGHTS, k=1)[0]
-                    opacity = min(0.88, base_opacity + 0.18 * rng.random())
+                    opacity = min(0.36, base_opacity + 0.13 * rng.random())
                 font_attr = ' font-family="Terminess Nerd Font"' if glyph.isascii() else ""
                 elements.append(
                     f'    <text x="{x:.2f}" y="{y:.2f}" fill="{fill}" '
@@ -199,31 +198,8 @@ def render_om_rain(width, height, columns, row_height, seed, placements):
 
 
 def om_layouts(width, height, ganesha_width, ganesha_height):
-    padding = min(width, height) * OM_MARGIN_FRACTION
-    aspect = OM_INK_WIDTH_RATIO / OM_INK_HEIGHT_RATIO
-    side_usable = (width - ganesha_width) / 2.0 - 2.0 * padding
-    if side_usable > 0:
-        ink_height = min(OM_SIDE_HEIGHT_FRACTION * height, side_usable / aspect)
-        if ink_height >= OM_MIN_SIDE_HEIGHT_FRACTION * height:
-            side_center = (width - ganesha_width) / 4.0
-            return [
-                (side_center, height / 2.0, ink_height),
-                (width - side_center, height / 2.0, ink_height),
-            ]
-    vertical_usable = (height - ganesha_height) / 2.0 - 2.0 * padding
-    if vertical_usable > 0:
-        ink_height = min(
-            vertical_usable,
-            (width - 2.0 * padding) / aspect,
-            0.5 * ganesha_height,
-        )
-        if ink_height > 0:
-            top_center = (height - ganesha_height) / 4.0
-            return [
-                (width / 2.0, top_center, ink_height),
-                (width / 2.0, height - top_center, ink_height),
-            ]
-    return []
+    ink_height = OM_HEIGHT_FRACTION * height
+    return [(width / 2.0, height / 2.0, ink_height)]
 
 
 def render_svg(width, height, source_lines, source_columns, seed):
@@ -272,7 +248,9 @@ def render_svg(width, height, source_lines, source_columns, seed):
             om_baseline = om_y + OM_INK_CENTER_ABOVE_BASELINE * om_font
             om_mask.append(
                 f'      <text x="{om_x:.2f}" y="{om_baseline:.2f}" text-anchor="middle" '
-                f'font-family="{OM_FONT_FAMILY}" font-size="{om_font:.2f}" fill="#ffffff">{OM_TEXT}</text>'
+                f'font-family="{OM_FONT_FAMILY}" font-size="{om_font:.2f}" fill="none" '
+                f'stroke="#ffffff" stroke-width="{om_font * OM_OUTLINE_RATIO:.2f}" '
+                f'stroke-linejoin="round">{OM_TEXT}</text>'
             )
         om_highlight = render_om_rain(
             width=width,
