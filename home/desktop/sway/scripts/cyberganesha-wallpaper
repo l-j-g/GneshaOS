@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+"""Generate and apply the Cyber Ganesha wallpaper per Sway output.
+
+The Ganesha grid comes from wallpapers/sources/ganesha-braille.txt. The SVG
+is rendered at the exact output resolution so the artwork is never scaled or
+cropped by swaybg. Rain trails are deterministic for a given seed and output
+size, making previews and cached backgrounds reproducible.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import random
+import select
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+DEFAULT_SEED = "cyberganesha-v1"
+REFERENCE_WIDTH = 2160
+REFERENCE_HEIGHT = 1440
+REFERENCE_RAIN_FONT = 18.0
+GANESHA_HEIGHT_FRACTION = 0.68
+GANESHA_WIDTH_FRACTION = 0.74
+BRAILLE_ADVANCE_RATIO = 0.5
+STROKE_RATIO = 0.4
+HALO_BLUR_RATIO = 0.3
+SWAY_TIMEOUT_SECONDS = 10
+EVENT_DEBOUNCE_SECONDS = 0.15
+HEAD_COLOR = "#c9ffdd"
+TAIL_COLORS = ("#00ff41", "#00ff9c", "#35ffcf")
+TAIL_WEIGHTS = (50, 35, 15)
+KATAKANA = tuple("アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン")
+DIGITS = tuple("0123456789")
+OM_TEXT = "ॐ"
+OM_FONT_FAMILY = "Noto Sans Devanagari"
+# Measured Noto Sans Devanagari ink box for U+0950 relative to font size.
+OM_INK_HEIGHT_RATIO = 0.781
+OM_INK_WIDTH_RATIO = 0.840
+OM_INK_CENTER_ABOVE_BASELINE = 0.452
+OM_SIDE_HEIGHT_FRACTION = 0.46
+OM_MIN_SIDE_HEIGHT_FRACTION = 0.15
+OM_MARGIN_FRACTION = 0.04
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        prog="cyberganesha-wallpaper",
+        description="Generate the Cyber Ganesha wallpaper at an exact output size.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    render = subparsers.add_parser("render", help="render one SVG")
+    render.add_argument("--width", type=int, required=True)
+    render.add_argument("--height", type=int, required=True)
+    render.add_argument("--output", required=True)
+    render.add_argument("--source")
+    render.add_argument("--seed", default=DEFAULT_SEED)
+
+    apply_parser = subparsers.add_parser("apply", help="apply backgrounds to current outputs")
+    apply_parser.add_argument("--source")
+    apply_parser.add_argument("--seed", default=DEFAULT_SEED)
+
+    watch_parser = subparsers.add_parser("watch", help="apply and react to output changes")
+    watch_parser.add_argument("--source")
+    watch_parser.add_argument("--seed", default=DEFAULT_SEED)
+    return parser.parse_args()
+
+
+def source_file(args_source):
+    source = args_source or os.environ.get("CYBERGANESHA_SOURCE")
+    if not source:
+        sys.exit(
+            "cyberganesha-wallpaper: set CYBERGANESHA_SOURCE or pass --source"
+        )
+    path = Path(source)
+    if not path.is_file():
+        sys.exit(f"cyberganesha-wallpaper: source grid not found: {path}")
+    return path
+
+
+def read_grid(path):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines:
+        sys.exit(f"cyberganesha-wallpaper: source grid is empty: {path}")
+    width = max(len(line) for line in lines)
+    if width == 0:
+        sys.exit(f"cyberganesha-wallpaper: source grid is blank: {path}")
+    padded = []
+    for line in lines:
+        if any(ord(character) < 32 for character in line):
+            sys.exit(f"cyberganesha-wallpaper: source grid has control characters: {path}")
+        padded.append(line.ljust(width, "\u2800"))
+    return padded, width
+
+
+def glyph_rng(seed, layer, column, width, height):
+    material = f"{seed}:{width}x{height}:{layer}:{column}".encode("utf-8")
+    digest = hashlib.sha256(material).digest()
+    return random.Random(int.from_bytes(digest[:8], "big"))
+
+
+def pick_glyph(rng):
+    if rng.random() < 0.62:
+        return rng.choice(KATAKANA)
+    return rng.choice(DIGITS)
+
+
+def column_centers(width, step):
+    count = max(1, int(width // step))
+    if count == 1:
+        return [width / 2.0]
+    span = (count - 1) * step
+    start = (width - span) / 2.0
+    return [start + index * step for index in range(count)]
+
+
+def render_rain(
+    width,
+    height,
+    columns,
+    row_height,
+    seed,
+    layer,
+    active_probability,
+    length_fractions,
+    tail_opacity,
+    head_opacity,
+):
+    rows = max(1, math.ceil(height / row_height))
+    elements = []
+    for column, x in enumerate(columns):
+        rng = glyph_rng(seed, layer, column, width, height)
+        if rng.random() > active_probability:
+            continue
+        length = max(2, int(round(rows * rng.uniform(*length_fractions))))
+        if height > 4 * row_height:
+            head_y = rng.uniform(2 * row_height, height - 2 * row_height)
+        else:
+            head_y = height / 2.0
+        x_text = f"{x:.2f}"
+        for cell in range(length):
+            y = head_y - cell * row_height
+            if y < -row_height or y > height + row_height:
+                continue
+            glyph = pick_glyph(rng)
+            if cell == 0:
+                fill = HEAD_COLOR
+                opacity = head_opacity
+            else:
+                fill = rng.choices(TAIL_COLORS, weights=TAIL_WEIGHTS, k=1)[0]
+                fade = max(0.0, 1.0 - cell / length) ** 1.5
+                opacity = tail_opacity * fade
+                if opacity < 0.02:
+                    break
+            font_attr = ' font-family="Terminess Nerd Font"' if glyph.isascii() else ""
+            elements.append(
+                f'    <text x="{x_text}" y="{y:.2f}" fill="{fill}" '
+                f'fill-opacity="{opacity:.3f}"{font_attr}>{escape(glyph)}</text>'
+            )
+    return elements
+
+
+def render_om_rain(width, height, columns, row_height, seed, placements):
+    aspects = OM_INK_WIDTH_RATIO / OM_INK_HEIGHT_RATIO
+    elements = []
+    for placement, (center_x, center_y, ink_height) in enumerate(placements):
+        half_width = ink_height * aspects / 2.0 + row_height
+        top = center_y - ink_height / 2.0 - row_height
+        bottom = center_y + ink_height / 2.0 + row_height
+        first_row = max(0, math.floor(top / row_height) - 1)
+        last_row = math.ceil(bottom / row_height) + 1
+        for column, x in enumerate(columns):
+            if x < center_x - half_width or x > center_x + half_width:
+                continue
+            rng = glyph_rng(seed, f"om-highlight-{placement}", column, width, height)
+            base_opacity = 0.50 + 0.18 * rng.random()
+            for row in range(first_row, last_row + 1):
+                y = row * row_height
+                if y < top or y > bottom:
+                    continue
+                glyph = pick_glyph(rng)
+                if rng.random() < 0.055:
+                    fill = HEAD_COLOR
+                    opacity = 0.96
+                else:
+                    fill = rng.choices(TAIL_COLORS, weights=TAIL_WEIGHTS, k=1)[0]
+                    opacity = min(0.88, base_opacity + 0.18 * rng.random())
+                font_attr = ' font-family="Terminess Nerd Font"' if glyph.isascii() else ""
+                elements.append(
+                    f'    <text x="{x:.2f}" y="{y:.2f}" fill="{fill}" '
+                    f'fill-opacity="{opacity:.3f}"{font_attr}>{escape(glyph)}</text>'
+                )
+    return elements
+
+
+def om_layouts(width, height, ganesha_width, ganesha_height):
+    padding = min(width, height) * OM_MARGIN_FRACTION
+    aspect = OM_INK_WIDTH_RATIO / OM_INK_HEIGHT_RATIO
+    side_usable = (width - ganesha_width) / 2.0 - 2.0 * padding
+    if side_usable > 0:
+        ink_height = min(OM_SIDE_HEIGHT_FRACTION * height, side_usable / aspect)
+        if ink_height >= OM_MIN_SIDE_HEIGHT_FRACTION * height:
+            side_center = (width - ganesha_width) / 4.0
+            return [
+                (side_center, height / 2.0, ink_height),
+                (width - side_center, height / 2.0, ink_height),
+            ]
+    vertical_usable = (height - ganesha_height) / 2.0 - 2.0 * padding
+    if vertical_usable > 0:
+        ink_height = min(
+            vertical_usable,
+            (width - 2.0 * padding) / aspect,
+            0.5 * ganesha_height,
+        )
+        if ink_height > 0:
+            top_center = (height - ganesha_height) / 4.0
+            return [
+                (width / 2.0, top_center, ink_height),
+                (width / 2.0, height - top_center, ink_height),
+            ]
+    return []
+
+
+def render_svg(width, height, source_lines, source_columns, seed):
+    rows = len(source_lines)
+    scale = math.sqrt((width * height) / (REFERENCE_WIDTH * REFERENCE_HEIGHT))
+    rain_font = max(10.0, REFERENCE_RAIN_FONT * scale)
+    column_step = rain_font * 1.12
+    row_height = rain_font * 1.04
+
+    ganesha_font = min(
+        GANESHA_HEIGHT_FRACTION * height / rows,
+        GANESHA_WIDTH_FRACTION * width / (source_columns * BRAILLE_ADVANCE_RATIO),
+    )
+    if ganesha_font <= 0:
+        sys.exit("cyberganesha-wallpaper: output dimensions are too small")
+
+    center_x = width / 2.0
+    first_baseline = height / 2.0 - (rows - 1) * ganesha_font / 2.0
+    stroke_width = ganesha_font * STROKE_RATIO
+    glow_stroke = ganesha_font * 0.15
+    fine_stroke = ganesha_font * 0.075
+    halo_blur = ganesha_font * HALO_BLUR_RATIO
+
+    ganesha_width = source_columns * BRAILLE_ADVANCE_RATIO * ganesha_font
+    ganesha_height = rows * ganesha_font
+    om_placements = om_layouts(width, height, ganesha_width, ganesha_height)
+
+    columns = column_centers(width, column_step)
+    ambient = render_rain(
+        width=width,
+        height=height,
+        columns=columns,
+        row_height=row_height,
+        seed=seed,
+        layer="ambient",
+        active_probability=0.46,
+        length_fractions=(0.10, 0.28),
+        tail_opacity=0.38,
+        head_opacity=0.65,
+    )
+    om_mask = []
+    om_highlight = []
+    if om_placements:
+        for om_x, om_y, om_ink_height in om_placements:
+            om_font = om_ink_height / OM_INK_HEIGHT_RATIO
+            om_baseline = om_y + OM_INK_CENTER_ABOVE_BASELINE * om_font
+            om_mask.append(
+                f'      <text x="{om_x:.2f}" y="{om_baseline:.2f}" text-anchor="middle" '
+                f'font-family="{OM_FONT_FAMILY}" font-size="{om_font:.2f}" fill="#ffffff">{OM_TEXT}</text>'
+            )
+        om_highlight = render_om_rain(
+            width=width,
+            height=height,
+            columns=columns,
+            row_height=row_height,
+            seed=seed,
+            placements=om_placements,
+        )
+    inner = render_rain(
+        width=width,
+        height=height,
+        columns=columns,
+        row_height=row_height,
+        seed=seed,
+        layer="inner",
+        active_probability=0.94,
+        length_fractions=(0.30, 0.65),
+        tail_opacity=0.92,
+        head_opacity=1.0,
+    )
+
+    svg = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        "  <defs>",
+        '    <radialGradient id="glow" cx="50%" cy="40%" r="80%">',
+        '      <stop offset="0%" stop-color="#00ff9c" stop-opacity="0.10"/>',
+        '      <stop offset="70%" stop-color="#00ff41" stop-opacity="0.03"/>',
+        '      <stop offset="100%" stop-color="#050805" stop-opacity="0"/>',
+        "    </radialGradient>",
+        '    <pattern id="scanlines" width="2" height="4" patternUnits="userSpaceOnUse">',
+        '      <rect width="2" height="2" fill="#000000" fill-opacity="0.18"/>',
+        "    </pattern>",
+        '    <filter id="halo" x="-30%" y="-30%" width="160%" height="160%">',
+        f'      <feGaussianBlur in="SourceGraphic" stdDeviation="{halo_blur:.2f}"/>',
+        "    </filter>",
+        f'    <g id="ganesha" font-family="Terminess Nerd Font" font-size="{ganesha_font:.2f}" text-anchor="middle" xml:space="preserve">',
+    ]
+    for index, line in enumerate(source_lines):
+        baseline = first_baseline + index * ganesha_font
+        svg.append(
+            f'      <text x="{center_x:.2f}" y="{baseline:.2f}">{escape(line)}</text>'
+        )
+    svg.extend(
+        [
+            "    </g>",
+            f'    <mask id="ganesha-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}">',
+            f'      <use href="#ganesha" fill="#ffffff" stroke="#ffffff" stroke-width="{stroke_width:.2f}" stroke-linejoin="round" stroke-linecap="round"/>',
+            "    </mask>",
+        ]
+    )
+    if om_mask:
+        svg.extend(
+            [
+                f'    <mask id="om-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}">',
+                *om_mask,
+                "    </mask>",
+            ]
+        )
+    svg.extend(
+        [
+            "  </defs>",
+            f'  <rect width="{width}" height="{height}" fill="#050805"/>',
+            f'  <rect width="{width}" height="{height}" fill="url(#glow)"/>',
+            f'  <g id="ambient-rain" font-family="Noto Sans Mono CJK JP" font-size="{rain_font:.2f}" text-anchor="middle">',
+            *ambient,
+            "  </g>",
+        ]
+    )
+    if om_highlight:
+        svg.extend(
+            [
+                f'  <g id="om-highlight" font-family="Noto Sans Mono CJK JP" font-size="{rain_font:.2f}" text-anchor="middle" mask="url(#om-mask)">',
+                *om_highlight,
+                "  </g>",
+            ]
+        )
+    svg.extend(
+        [
+            f'  <use href="#ganesha" fill="#00ff9c" fill-opacity="0.18" stroke="#00ff9c" stroke-opacity="0.55" stroke-width="{glow_stroke:.2f}" filter="url(#halo)"/>',
+            f'  <use href="#ganesha" fill="#00ff9c" fill-opacity="0.10" stroke="#00ff9c" stroke-opacity="0.45" stroke-width="{fine_stroke:.2f}"/>',
+            f'  <g id="ganesha-rain" font-family="Noto Sans Mono CJK JP" font-size="{rain_font:.2f}" text-anchor="middle" mask="url(#ganesha-mask)">',
+            *inner,
+            "  </g>",
+            f'  <rect width="{width}" height="{height}" fill="url(#scanlines)"/>',
+            "</svg>",
+        ]
+    )
+    return "\n".join(svg) + "\n"
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def cache_directory():
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        base = Path(runtime)
+    else:
+        base = Path(tempfile.gettempdir()) / f"cyberganesha-wallpaper-{os.getuid()}"
+    directory = base / "cyberganesha-wallpaper"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if directory.is_symlink() or directory.stat().st_uid != os.getuid():
+        sys.exit(f"cyberganesha-wallpaper: unsafe cache directory: {directory}")
+    os.chmod(directory, 0o700)
+    return directory
+
+
+def source_digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def generator_digest():
+    return hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()[:12]
+
+
+def output_size(output):
+    rect = output["rect"]
+    scale = float(output.get("scale", 1.0))
+    if scale <= 0:
+        raise ValueError(f"invalid scale for {output.get('name')}: {scale}")
+    width = int(round(rect["width"] * scale))
+    height = int(round(rect["height"] * scale))
+    if width <= 0 or height <= 0:
+        raise ValueError(f"invalid output size for {output.get('name')}: {width}x{height}")
+    return width, height
+
+
+def run_sway(args, timeout=SWAY_TIMEOUT_SECONDS):
+    return subprocess.run(
+        ["swaymsg", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=timeout,
+    )
+
+
+def query_outputs():
+    result = run_sway(["-t", "get_outputs", "-r"])
+    return json.loads(result.stdout)
+
+
+def sway_quote(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def apply_outputs(state, source, seed):
+    outputs = query_outputs()
+    active = {}
+    for output in outputs:
+        if output.get("active") is not True or not isinstance(output.get("rect"), dict):
+            continue
+        name = output.get("name")
+        if name:
+            active[name] = output
+    for name in list(state["applied"]):
+        if name not in active:
+            del state["applied"][name]
+
+    seed_digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12]
+    for name, output in active.items():
+        try:
+            width, height = output_size(output)
+            transform = str(output.get("transform", "normal"))
+            filename = (
+                f"cyberganesha-{width}x{height}-{state['source_digest']}-"
+                f"{state['generator_digest']}-{seed_digest}-{transform}.svg"
+            )
+            path = state["cache_dir"] / filename
+            applied_key = (width, height, transform, str(path))
+            if state["applied"].get(name) == applied_key:
+                continue
+            if not path.is_file():
+                lines, columns = state["grid"]
+                write_atomic(path, render_svg(width, height, lines, columns, seed))
+            run_sway([f"output {sway_quote(name)} bg {sway_quote(str(path))} fill"])
+            state["applied"][name] = applied_key
+        except (subprocess.SubprocessError, ValueError, OSError, KeyError, TypeError) as error:
+            print(f"cyberganesha-wallpaper: output {name}: {error}", file=sys.stderr)
+
+
+def make_state(source, seed):
+    lines, columns = read_grid(source)
+    return {
+        "applied": {},
+        "cache_dir": cache_directory(),
+        "grid": (lines, columns),
+        "seed": seed,
+        "source_digest": source_digest(source),
+        "generator_digest": generator_digest(),
+    }
+
+
+def command_render(args):
+    source = source_file(args.source)
+    if args.width <= 0 or args.height <= 0:
+        sys.exit("cyberganesha-wallpaper: width and height must be positive")
+    lines, columns = read_grid(source)
+    svg = render_svg(args.width, args.height, lines, columns, args.seed)
+    output = Path(args.output)
+    if str(output) == "-":
+        sys.stdout.write(svg)
+        return
+    write_atomic(output, svg)
+
+
+def command_apply(args):
+    source = source_file(args.source)
+    state = make_state(source, args.seed)
+    apply_outputs(state, source, args.seed)
+
+
+def command_watch(args):
+    source = source_file(args.source)
+    state = make_state(source, args.seed)
+    process = subprocess.Popen(
+        ["swaymsg", "-t", "subscribe", "-m", "-r", '["output"]'],
+        stdout=subprocess.PIPE,
+    )
+    try:
+        try:
+            apply_outputs(state, source, args.seed)
+        except (subprocess.SubprocessError, ValueError, OSError, KeyError, TypeError) as error:
+            print(f"cyberganesha-wallpaper: initial apply: {error}", file=sys.stderr)
+
+        file_descriptor = process.stdout.fileno()
+        buffer = b""
+        pending = False
+        while True:
+            timeout = EVENT_DEBOUNCE_SECONDS if pending else None
+            readable, _, _ = select.select([file_descriptor], [], [], timeout)
+            if readable:
+                chunk = os.read(file_descriptor, 65536)
+                if not chunk:
+                    print("cyberganesha-wallpaper: output subscription ended", file=sys.stderr)
+                    return 1
+                buffer += chunk
+                while b"\n" in buffer:
+                    line, buffer = buffer.split(b"\n", 1)
+                    if not line.strip():
+                        continue
+                    try:
+                        json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    pending = True
+            elif pending:
+                try:
+                    apply_outputs(state, source, args.seed)
+                except (subprocess.SubprocessError, ValueError, OSError, KeyError, TypeError) as error:
+                    print(f"cyberganesha-wallpaper: apply: {error}", file=sys.stderr)
+                pending = False
+    finally:
+        if process.stdout:
+            process.stdout.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+def main():
+    args = parse_args()
+    if args.command == "render":
+        command_render(args)
+    elif args.command == "apply":
+        command_apply(args)
+    elif args.command == "watch":
+        return command_watch(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

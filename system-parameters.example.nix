@@ -23,7 +23,7 @@
     latitude = -33.87;
     longitude = 151.21;
 
-    # Native panel resolution in pixels, used for generated wallpaper sizing.
+    # Native panel resolution in pixels; runtime wallpapers use live output sizes.
     displayWidth = 2160;
     displayHeight = 1440;
 

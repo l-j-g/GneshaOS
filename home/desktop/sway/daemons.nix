@@ -87,6 +87,23 @@ in
     };
   };
 
+  # --- Generate and apply the Cyber Ganesha wallpaper for every output.
+  # The service renders at each output's current pixel size and regenerates
+  # when Sway emits output geometry or hotplug events.
+  systemd.user.services.cyberganesha-wallpaper = {
+    Unit = {
+      Description = "Cyber Ganesha wallpaper generator";
+      PartOf = [ sessionTarget ];
+      After = [ sessionTarget ];
+    };
+    Service = {
+      ExecStart = "${config.home.homeDirectory}/.config/sway/scripts/cyberganesha-wallpaper watch";
+      Restart = "always";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ sessionTarget ];
+  };
+
   # swayr — alt-tab style window switching.
   programs.swayr = {
     enable = true;

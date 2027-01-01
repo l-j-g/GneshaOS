@@ -20,7 +20,7 @@
     latitude = -33.87;
     longitude = 151.21;
 
-    # Native panel resolution used when generating wallpaper SVGs.
+    # Native panel resolution; runtime wallpapers use each live output size.
     displayWidth = 2160;
     displayHeight = 1440;
 

@@ -68,7 +68,7 @@ directory does not enable another platform.
 | `systemSettings.flakePath` | Absolute path of this flake on the machine. | `"/etc/nixos"` | shell and Sway workflow helpers |
 | `systemSettings.timeZone` | IANA timezone for the NixOS system. | `"Australia/Sydney"` | NixOS system services |
 | `systemSettings.latitude` / `longitude` | Geographic coordinates for wlsunset. South and west are negative. | `-33.87` / `151.21` | Sway startup |
-| `systemSettings.displayWidth` / `displayHeight` | Native panel dimensions in pixels. | `2160` / `1440` | wallpaper sizing/documentation |
+| `systemSettings.displayWidth` / `displayHeight` | Native panel dimensions in pixels. | `2160` / `1440` | documentation/reference; runtime wallpapers use live output sizes |
 | `systemSettings.keyboardLayout` | XKB keyboard layout. | `"us"` | Sway input |
 | `systemSettings.keyboardOptions` | XKB keyboard option remaps. | `"ctrl:nocaps"` | Sway input |
 | `systemSettings.backlightDevice` | Machine-specific backlight device name. | `"intel_backlight"` | Waybar, SwayOSD, wluma |

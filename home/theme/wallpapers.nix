@@ -1,4 +1,4 @@
-# Seed the mutable user wallpaper archive from the repository's previews.
+# Seed the historical user wallpaper archive from the repository's previews.
 
 {
   config,
@@ -7,8 +7,8 @@
 }:
 
 {
-  # Seed a mutable user wallpaper directory once. Existing files are kept so
-  # `cp xyz.jpg ~/wallpapers/wallpaper` remains the simple switching workflow.
+  # Seed a mutable archive directory once and keep existing files. The active
+  # wallpaper is generated per Sway output by cyberganesha-wallpaper.
   home.activation.installWallpaperArchive = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     wallpaperDir="${config.home.homeDirectory}/wallpapers"
     wallpaperFile="$wallpaperDir/wallpaper"
@@ -78,7 +78,8 @@
         "02-braille-direct.svg:${../../wallpapers/02-braille-direct.svg}" \
         "03-braille-mask-katakana.svg:${../../wallpapers/03-braille-mask-katakana.svg}" \
         "04-matrix-mosaic.svg:${../../wallpapers/04-matrix-mosaic.svg}" \
-        "05-glpaper-matrix.glsl:${../../wallpapers/05-glpaper-matrix.glsl}"; do
+        "05-glpaper-matrix.glsl:${../../wallpapers/05-glpaper-matrix.glsl}" \
+        "06-braille-mask-no-caption.svg:${../../wallpapers/06-braille-mask-no-caption.svg}"; do
         previewName="''${preview%%:*}"
         previewSource="''${preview#*:}"
         if [ ! -e "$wallpaperDir/$previewName" ] && [ ! -L "$wallpaperDir/$previewName" ]; then
@@ -86,6 +87,8 @@
         fi
       done
 
+      # Keep a legacy default copy for older references; Sway now uses the
+      # runtime-generated wallpaper instead.
       if [ ! -e "$wallpaperFile" ] && [ ! -L "$wallpaperFile" ]; then
         $DRY_RUN_CMD cp ${../../wallpapers/03-braille-mask-katakana.svg} "$wallpaperFile"
       fi

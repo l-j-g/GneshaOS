@@ -145,8 +145,8 @@ in
 
       # Output scaling is owned by way-displays (see daemons.nix); Sway must not
       # also set it, or the two daemons overwrite each other on reconnect.
-      # (Wallpaper is applied via swaymsg in `startup` so sway config
-      # validation doesn't fail before the SVG exists.)
+      # The Cyber Ganesha wallpaper is generated per output by the
+      # cyberganesha-wallpaper user service (see daemons.nix).
       # Use Waybar below; do not also start Sway's default swaybar.
       bars = [ ];
 
@@ -207,11 +207,6 @@ in
         { command = "dex -a -e SWAY"; }
         {
           command = "noisetorch -u && noisetorch -i";
-          always = true;
-        }
-        {
-          # User-selected wallpaper (replace ~/wallpapers/wallpaper to switch).
-          command = "swaymsg \"output * bg ${config.home.homeDirectory}/wallpapers/wallpaper fill\"";
           always = true;
         }
       ];

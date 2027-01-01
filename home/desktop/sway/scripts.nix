@@ -28,6 +28,11 @@ let
   pythonI3ipc = "${pkgs.python3.withPackages (ps: [ ps.i3ipc ])}/bin/python3";
   common = [ pkgs.coreutils ];
   manifest = {
+    "cyberganesha-wallpaper" = pkgs.writeShellScriptBin "cyberganesha-wallpaper" ''
+      export PATH=${lib.makeBinPath [ pkgs.sway ]}
+      export CYBERGANESHA_SOURCE=${../../../wallpapers/sources/ganesha-braille.txt}
+      exec ${python} ${./scripts/cyberganesha-wallpaper} "$@"
+    '';
     "first-empty-workspace" = mkCommand "first-empty-workspace" ./scripts/first-empty-workspace python [ pkgs.python3 pkgs.sway ];
     "calcurse-daemon-enabled" = mkCommand "calcurse-daemon-enabled" ./scripts/calcurse-daemon-enabled sh [ pkgs.gawk ];
     "ghostty-font-size-notify" = mkCommand "ghostty-font-size-notify" (pkgs.writeText "ghostty-font-size-notify" ghosttyFontSizeNotifyScript) sh (common ++ [ pkgs.sway pkgs.jq pkgs.libnotify pkgs.gnused ]);
